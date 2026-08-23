@@ -3913,6 +3913,23 @@
         }
       }
     })();
+
+    // ── Cloud settings sync (cross-browser) ──
+    const ZIDFOLLOW_API_URL = '';
+    (async function fetchCloudSettings() {
+      if (!ZIDFOLLOW_API_URL) return;
+      try {
+        const res = await fetch(ZIDFOLLOW_API_URL + '?action=getSettings');
+        const data = await res.json();
+        if (!data.ok || !data.settings) return;
+        // Merge cloud settings into local edits
+        const local = JSON.parse(localStorage.getItem(ADMIN_KEY) || '{}');
+        Object.assign(local, data.settings);
+        localStorage.setItem(ADMIN_KEY, JSON.stringify(local));
+        // Re-apply edits
+        applySavedOnLoad();
+      } catch (e) { /* silent fail */ }
+    })();
   </script>
   <svg style="position:fixed;pointer-events:none;width:0;height:0;opacity:0" aria-hidden="true">
     <defs>

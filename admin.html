@@ -668,6 +668,23 @@
     let verifyExpires = 0;
     let sessionCheckInterval = null;
 
+    // ── Google Apps Script Backend ──
+    // PASTE YOUR DEPLOYED WEB APP URL HERE (or leave empty to disable)
+    const ZIDFOLLOW_API_URL = '';
+
+    async function apiCall(action, params) {
+      if (!ZIDFOLLOW_API_URL) return null;
+      try {
+        const p = new URLSearchParams({ action });
+        if (params) Object.entries(params).forEach(([k, v]) => p.set(k, v));
+        const res = await fetch(ZIDFOLLOW_API_URL + '?' + p.toString());
+        const data = await res.json();
+        return data;
+      } catch (e) {
+        return null;
+      }
+    }
+
     emailjs.init(''); // will be set from settings
 
     // ── Login Attempts ──
@@ -770,10 +787,32 @@
     }
 
     // ── Login ──
-    function checkLogin() {
+    async function checkLogin() {
       if (checkLockout()) return;
-      const stored = localStorage.getItem(ADMIN_PASS_KEY) || defaultPass;
       const input = document.getElementById('loginPass').value;
+
+      // Try Apps Script login first
+      const remote = await apiCall('login', { password: input });
+      if (remote && remote.ok) {
+        // Remote login success — sync settings + edits locally
+        localStorage.setItem(ADMIN_PASS_KEY, input);
+        const local = JSON.parse(localStorage.getItem(EDIT_KEY) || '{}');
+        if (remote.settings) Object.assign(local, remote.settings);
+        if (remote.edits) Object.assign(local, remote.edits);
+        localStorage.setItem(EDIT_KEY, JSON.stringify(local));
+        document.getElementById('loginScreen').classList.add('hidden');
+        document.getElementById('loginError').style.display = 'none';
+        document.getElementById('loginAttempts').textContent = '';
+        recordAttempt(true);
+        touchSession();
+        startSessionMonitor();
+        logSecurity('تسجيل دخول ناجح (cloud)', 'login');
+        initAdmin();
+        return;
+      }
+
+      // Fallback: local login
+      const stored = localStorage.getItem(ADMIN_PASS_KEY) || defaultPass;
       if (input === stored) {
         document.getElementById('loginScreen').classList.add('hidden');
         document.getElementById('loginError').style.display = 'none';
@@ -781,7 +820,7 @@
         recordAttempt(true);
         touchSession();
         startSessionMonitor();
-        logSecurity('تسجيل دخول ناجح', 'login');
+        logSecurity('تسجيل دخول ناجح (local)', 'login');
         initAdmin();
       } else {
         document.getElementById('loginError').style.display = 'block';
@@ -833,6 +872,9 @@
 
     function saveEdits(data) {
       localStorage.setItem(EDIT_KEY, JSON.stringify(data));
+      // Sync all content to Apps Script (fire-and-forget)
+      const pw = localStorage.getItem(ADMIN_PASS_KEY) || defaultPass;
+      if (pw) apiCall('saveEdits', { password: pw, edits: JSON.stringify(data) });
     }
 
     function getField(id) {
@@ -1187,8 +1229,10 @@
 
       // Code correct — apply password change
       const newPass = getField('set-password');
+      const oldPass = localStorage.getItem(ADMIN_PASS_KEY) || defaultPass;
       localStorage.setItem(ADMIN_PASS_KEY, newPass);
-        document.getElementById('currentPassDisplay').textContent = '••••••••';
+      apiCall('changePassword', { password: oldPass, newPassword: newPass });
+      document.getElementById('currentPassDisplay').textContent = '••••••••';
       document.getElementById('set-password').value = '';
       document.getElementById('passChangeStatus').textContent = '✅ تم تغيير كلمة المرور بنجاح';
       logSecurity('تغيير كلمة مرور لوحة التحكم', 'pass');
@@ -1224,6 +1268,22 @@
       d['crm-key'] = getField('set-crmkey');
       saveEmailConfig(d);
       saveEdits(d);
+
+      // Sync to Apps Script (remote password for auth)
+      const pw = localStorage.getItem(ADMIN_PASS_KEY) || defaultPass;
+      apiCall('saveSettings', {
+        password: pw,
+        settings: JSON.stringify({
+          'wa-number': d['wa-number'],
+          'backup-url': d['backup-url'],
+          'crm-url': d['crm-url'],
+          'crm-key': d['crm-key'],
+          'admin-email': d['admin-email'] || '',
+          'ej-service': d['ej-service'] || '',
+          'ej-template': d['ej-template'] || '',
+          'ej-key': d['ej-key'] || ''
+        })
+      });
 
       initEmailJS();
       logSecurity('تحديث الإعدادات', 'edit');
