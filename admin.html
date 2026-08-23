@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ZidFollow — لوحة التحكم</title>
+  <meta name="robots" content="noindex, nofollow">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
   <!-- Meta Pixel Code -->
@@ -280,7 +281,7 @@
     <div class="login-box">
       <h1>🔐 ZidFollow</h1>
       <p>لوحة التحكم — يرجى إدخال كلمة المرور</p>
-      <input type="password" id="loginPass" placeholder="كلمة المرور" onkeydown="if(event.key==='Enter')checkLogin()">
+      <input type="password" id="loginPass" placeholder="كلمة المرور" autocomplete="new-password" onkeydown="if(event.key==='Enter')checkLogin()">
       <button onclick="checkLogin()">دخول</button>
       <div class="login-error" id="loginError">كلمة المرور غير صحيحة</div>
       <div class="login-lockout" id="loginLockout">تم قفل الدخول مؤقتاً. حاول بعد 15 دقيقة.</div>
@@ -1312,10 +1313,6 @@
         startSessionMonitor();
         initAdmin();
         return;
-      }
-      const stored = localStorage.getItem(ADMIN_PASS_KEY) || defaultPass;
-      if (stored === defaultPass) {
-        document.getElementById('loginPass').value = defaultPass;
       }
       checkLockout();
       const a = getAttempts();
