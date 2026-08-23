@@ -794,7 +794,29 @@
 
       // Try Apps Script login first
       const remote = await apiCall('login', { password: input });
-      if (remote && remote.ok) {
+      if (remote === null) {
+        // API unreachable — fall back to local login
+        const stored = localStorage.getItem(ADMIN_PASS_KEY) || defaultPass;
+        if (input === stored) {
+          document.getElementById('loginScreen').classList.add('hidden');
+          document.getElementById('loginError').style.display = 'none';
+          document.getElementById('loginAttempts').textContent = '';
+          recordAttempt(true);
+          touchSession();
+          startSessionMonitor();
+          logSecurity('تسجيل دخول ناجح (local fallback)', 'login');
+          initAdmin();
+        } else {
+          document.getElementById('loginError').style.display = 'block';
+          recordAttempt(false);
+          checkLockout();
+          logSecurity('محاولة دخول فاشلة', 'login');
+        }
+        return;
+      }
+
+      // API responded
+      if (remote.ok) {
         // Remote login success — sync settings + edits locally
         localStorage.setItem(ADMIN_PASS_KEY, input);
         const local = JSON.parse(localStorage.getItem(EDIT_KEY) || '{}');
@@ -809,21 +831,8 @@
         startSessionMonitor();
         logSecurity('تسجيل دخول ناجح (cloud)', 'login');
         initAdmin();
-        return;
-      }
-
-      // Fallback: local login
-      const stored = localStorage.getItem(ADMIN_PASS_KEY) || defaultPass;
-      if (input === stored) {
-        document.getElementById('loginScreen').classList.add('hidden');
-        document.getElementById('loginError').style.display = 'none';
-        document.getElementById('loginAttempts').textContent = '';
-        recordAttempt(true);
-        touchSession();
-        startSessionMonitor();
-        logSecurity('تسجيل دخول ناجح (local)', 'login');
-        initAdmin();
       } else {
+        // API said wrong password — do NOT fallback to local
         document.getElementById('loginError').style.display = 'block';
         recordAttempt(false);
         checkLockout();
